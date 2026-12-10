@@ -16,7 +16,7 @@
     rappelSac: true
   };
 
-  var KEY = 'dossier-secret-v2';
+  var KEY = 'dossier-secret-v3';
   var ORDER = ['intro', 'letter', 'bag', 'place', 'reveal1', 'bridge', 'market', 'city', 'reveal2', 'final'];
   var STAGE = { intro: 0, letter: 1, bag: 2, place: 3, reveal1: 3, bridge: 4, market: 4, city: 4, reveal2: 4, final: 5 };
   var STAGE_NAMES = ['Le dossier', 'La lettre', 'Le sac mystère', 'Le lieu mystère', 'La dernière surprise', 'Nous deux'];
@@ -26,9 +26,9 @@
   function fresh() {
     return {
       screen: 'intro', sound: true, letterSeen: false,
-      bagStep: 0, bagTried: {}, bagDone: false,
-      gymClues: 1, gymTried: [], gymFound: false, picked: [], nameHints: 0, nameDone: false,
-      marketClues: 1, marketTried: [], marketDone: false,
+      bagStep: 0, bagTried: {}, bagHints: {}, bagDone: false,
+      gymClues: 0, gymTried: [], gymFound: false, picked: [], nameHints: 0, nameDone: false,
+      marketClues: 0, marketTried: [], marketDone: false,
       cityHints: 0, cityTried: [], cityDone: false,
       accepted: false
     };
@@ -134,6 +134,10 @@
     gourde: icon('<path d="M19 6h10v6H19zM18 12h12l3 6v21c0 2-1 3-3 3H18c-2 0-3-1-3-3V18z"/><path d="M15 24h18M15 33h18"/>'),
     parapluie: icon('<path d="M5 25C7 4 41 4 43 25c-6-5-13-5-19 0-6-5-13-5-19 0zM24 25v13c0 5-7 5-7 0"/>'),
     seche: icon('<path d="M8 12h22c8 0 8 16 0 16H8l-4-3V15zM22 28l3 14h8l-3-14M40 16h5M40 24h5"/>'),
+    maillot: icon('<path d="M17 6v8c0 5-3 8-3 13l7 15h6l7-15c0-5-3-8-3-13V6M17 15c4 4 10 4 14 0"/>'),
+    shaker: icon('<path d="M15 16h18l-3 26H18zM14 10h20v6H14zM27 10l2-5h4M17 26h14"/>'),
+    flacon: icon('<path d="M20 6h8v6h-8zM18 12h12c3 2 4 5 4 9v18c0 2-1 3-3 3H17c-2 0-3-1-3-3V21c0-4 1-7 4-9zM19 24h10v10H19z"/>'),
+    biscuits: icon('<path d="M10 10l4-4 4 4 6-4 6 4 4-4 4 4v32H10zM10 18h28"/><circle cx="19" cy="28" r="2"/><circle cx="29" cy="33" r="2"/>'),
     livre: icon('<path d="M24 12c-5-4-12-4-18-2v28c6-2 13-2 18 2 5-4 12-4 18-2V10c-6-2-13-2-18 2zM24 12v28"/>')
   };
   var SEAL = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 2c7 0 9 4 15 6s9 8 9 13 5 8 4 13-6 7-8 12-8 8-13 8-7 5-13 4-8-5-13-8-8-6-8-12-4-9-2-14 5-7 7-12 7-6 11-7 6-3 11-3z" fill="#8D0F48"/><circle cx="30" cy="30" r="19" fill="none" stroke="#EBD39C" stroke-width="1"/><path d="M30 41c-10-7-13-12-10-17s8-4 10 1c2-5 7-6 10-1s0 10-10 17z" fill="#EBD39C"/></svg>';
@@ -329,60 +333,62 @@
 
   /* ===== Écrans ===== */
   var BAG = [
-    { q: 'On la choisit pour ce qu’elle te laisse faire, bien avant ce qu’elle montre.', win: 'Bien vu. Souple, confortable, validée.',
-      hints: ['Indice : pense à ce qui te laisse plier les genoux sans négocier.', 'Dernier indice : on peut transpirer dedans sans regret.'],
-      a: [{ id: 'jean', label: 'Un jean stretch', icon: 'jean', no: 'Il s’étire, mais jusqu’à un certain point.' },
-          { id: 'robe', label: 'Une combinaison chic', icon: 'robe', no: 'Très élégante. Beaucoup moins pour lever la jambe.' },
-          { id: 'pyjama', label: 'Un pyjama tout doux', icon: 'pyjama', no: 'Confortable, oui. Mais je comptais te sortir du lit.' },
+    { q: 'Je te suis quand ça bouge, mais je ne vais ni dans l’eau ni sur la neige. Une seule sortie avec moi, et je file à la machine.', win: 'Bien vu. Souple, confortable, validée.',
+      hints: ['Le confort passe avant l’allure.', 'Après une heure d’effort avec moi, tu ne me remettras pas demain.', 'Pense legging et haut qui respire.'],
+      a: [{ id: 'maillot', label: 'Un maillot de bain', icon: 'maillot', no: 'Tu rêves de piscine. Je le note pour une autre fois.' },
+          { id: 'ski', label: 'Une combinaison de ski', icon: 'robe', no: 'Il fait frais, mais gardons notre calme.' },
+          { id: 'jean', label: 'Un jean stretch', icon: 'jean', no: 'Il tiendrait la journée. Tes genoux, moins.' },
           { id: 'tenue', label: 'Une tenue de sport', icon: 'tenue', good: true }] },
-    { q: 'Elles viennent toujours à deux, et toute la journée repose sur elles.', win: 'Exact. Tes pieds te remercient d’avance.',
-      hints: ['Indice : elles sont faites pour bouger, pas pour se montrer.', 'Dernier indice : elles ont des lacets et une semelle qui amortit.'],
-      a: [{ id: 'talons', label: 'Des bottines à talons', icon: 'talons', no: 'Courageux. Je refuse d’appeler les secours.' },
+    { q: 'Chacune a son côté. On les noue, elles amortissent tes sauts et elles redoutent la boue des sentiers.', win: 'Exact. Tes pieds te remercient d’avance.',
+      hints: ['La hauteur ne te servira à rien.', 'Leur semelle est souple et épaisse.', 'Tu les choisirais pour attraper un bus sur le point de partir.'],
+      a: [{ id: 'rando', label: 'Des chaussures de randonnée', icon: 'bottes', no: 'Tu vises le sommet. On reste près du niveau de la mer.' },
           { id: 'baskets', label: 'Des baskets', icon: 'baskets', good: true },
-          { id: 'bottes', label: 'Des bottes fourrées', icon: 'bottes', no: 'Bien au chaud, mais clouée au sol.' },
-          { id: 'chaussons', label: 'Des chaussons', icon: 'chaussons', no: 'Ils ne quitteront pas le salon, désolé.' }] },
-    { q: 'Pleine au départ, vide à l’arrivée, et tu la remercieras entre deux efforts.', win: 'Parfait. Hydratation validée.',
-      hints: ['Indice : son contenu ne se recharge pas sur une prise.', 'Dernier indice : ce qu’il y a dedans étanche la soif, sans sucre.'],
-      a: [{ id: 'parapluie', label: 'Une batterie externe', icon: 'seche', no: 'Joli piège. Elle ne désaltère que ton téléphone.' },
-          { id: 'gourde', label: 'Une bouteille d’eau', icon: 'gourde', good: true },
-          { id: 'seche', label: 'Un thermos de chocolat', icon: 'gourde', no: 'En plein effort ? Ton estomac vote contre.' },
-          { id: 'livre', label: 'Une trousse de maquillage', icon: 'livre', no: 'Tu n’en as pas besoin, et ça ne se boit pas.' }] }
+          { id: 'talons', label: 'Des talons compensés', icon: 'talons', no: 'Huit centimètres de gagnés, une cheville de perdue.' },
+          { id: 'chaussons', label: 'Des chaussons', icon: 'chaussons', no: 'Ils ont signé pour rester au salon.' }] },
+    { q: 'Je pars lourde et je reviens légère. On me porte à la bouche sans me croquer, et un évier suffit à me rendre ce que j’ai perdu.', win: 'Parfait. Hydratation validée.',
+      hints: ['Je ne nourris pas et je ne lave rien.', 'Ni poudre, ni sucre, ni café.', 'On dévisse mon bouchon quand on a soif.'],
+      a: [{ id: 'shaker', label: 'Un shaker de protéines', icon: 'shaker', no: 'Sans la poudre, il fait triste mine.' },
+          { id: 'gourde', label: 'Une gourde', icon: 'gourde', good: true },
+          { id: 'flacon', label: 'Un flacon de gel douche', icon: 'flacon', no: 'À la bouche ? Très mauvaise idée.' },
+          { id: 'biscuits', label: 'Un paquet de biscuits', icon: 'biscuits', no: 'L’évier risque de les décevoir.' }] }
   ];
 
+  var GYM_RIDDLE = 'Chez moi, on rame sans eau, on pédale sans paysage et on marche des kilomètres sans changer de pièce. On vient sans ordonnance et on choisit son programme.';
   var GYM_CLUES = [
-    'Ici, on soulève des choses lourdes… pour les reposer exactement au même endroit.',
-    'On y compte en séries et en répétitions, et on en repart fatiguée avec le sourire.',
-    'Son nom pourrait presque te faire penser à une célèbre boisson mexicaine… mais ici, on ne vient pas pour boire !'
+    'Prévois de l’énergie en entrant et une douche en sortant.',
+    'On y revient régulièrement, et les progrès se comptent en répétitions.',
+    'Les haltères t’y attendent avec les objets de ton sac.'
   ];
   var GYM_CHOICES = [
-    { id: 'spa', label: 'Un spa', no: 'Ça détend. Là, il va falloir contracter.' },
-    { id: 'escalade', label: 'Une salle d’escalade', no: 'On y monte, alors qu’ici on soulève.' },
-    { id: 'bowling', label: 'Un bowling', no: 'Les boules sont lourdes, mais personne n’y fait de séries.' },
+    { id: 'aqua', label: 'Un centre aquatique', no: 'Tu peux laisser les brassards.' },
+    { id: 'cycling', label: 'Un studio de cycling', no: 'Tu pédales bien, mais qui va ramer ?' },
+    { id: 'kine', label: 'Un cabinet de kiné', no: 'Garde ta carte Vitale, tout va bien.' },
     { id: 'salle', label: 'Une salle de sport', good: true },
-    { id: 'pilates', label: 'Un studio de pilates', no: 'Tout près, mais il manque les charges bien lourdes.' },
-    { id: 'resto', label: 'Un restaurant', no: 'Tu as faim, j’ai compris. Ce n’est pas ça.' }
+    { id: 'pilates', label: 'Un studio de pilates', no: 'Ton centre est solide. Cherche plus de kilomètres.' },
+    { id: 'escalade', label: 'Une salle d’escalade', no: 'Belle prise, mauvais mur.' }
   ];
   var NAME = 'CORONAGYM';
-  var LETTERS = NAME + 'ETI'; // les trois dernières sont des pièges
-  var SCRAMBLE = [4, 9, 7, 0, 3, 10, 8, 5, 1, 11, 6, 2];
+  var LETTERS = NAME + 'ETIUM'; // les cinq dernières sont des pièges
+  var SCRAMBLE = [4, 9, 12, 7, 0, 3, 10, 13, 8, 5, 1, 11, 6, 2];
+  var NAME_RIDDLE = 'Mon premier se pose sur la tête des reines, à dire en espagnol. Mon second est le petit nom anglais de l’endroit que tu viens de trouver.';
   var NAME_HINTS = [
-    'Le premier mot a six lettres, le second trois. Trois lettres proposées ne servent à rien.',
-    'Repense à la boisson de l’indice 3 : le premier mot se prononce presque pareil.',
-    'Il commence par CORO… et se termine par GYM.'
+    'Commence par traduire l’objet royal.',
+    'Le premier mot est aussi une bière mexicaine.',
+    'C _ R _ N A, puis trois lettres qui commencent par G.'
   ];
+  var MARKET_RIDDLE = 'Je pousse sur une place en quelques jours. Chez moi, les mains sont froides, les gobelets chauds, et l’on achète surtout pour les autres. Je tire ma révérence après le passage d’un visiteur qui évite les portes.';
   var MARKET_CLUES = [
-    'La ville sort ses plus beaux bijoux quand la nuit tombe avant le goûter.',
-    'Des maisons de bois y poussent d’un coup, puis disparaissent avant le printemps.',
-    'On s’y réchauffe les doigts autour d’un gobelet, entre une odeur de sucre et une grande roue.',
-    'Elle ne dure que quelques semaines et se termine juste après Noël.'
+    'Je n’existe qu’une saison par an.',
+    'Mon visiteur voyage en traîneau, la nuit, avec un sac plein de cadeaux.',
+    'On y boit chaud en décembre, entre des cabanes.'
   ];
   var MARKET_CHOICES = [
-    { id: 'centre', label: 'Un centre commercial', no: 'Des lumières, oui. Des maisons de bois, beaucoup moins.' },
-    { id: 'foire', label: 'Une fête foraine', no: 'Tu brûles pour la roue, pas pour les maisons de bois.' },
-    { id: 'parc', label: 'Un parc d’attractions', no: 'Les montagnes russes attendront une autre mission.' },
+    { id: 'nocturne', label: 'Un marché nocturne', no: 'Joli, mais range tes sandales.' },
+    { id: 'foire', label: 'Une fête foraine', no: 'La peluche gagnée au tir attendra.' },
+    { id: 'salon', label: 'Un salon de créateurs', no: 'Bien au chaud ? Tes doigts aimeraient bien.' },
     { id: 'marche', label: 'Un marché de Noël', good: true },
-    { id: 'patinoire', label: 'Une patinoire', no: 'Ça glisse, et ça ne sent pas vraiment le sucre.' },
-    { id: 'cine', label: 'Un cinéma', no: 'Les seules étoiles prévues sont au-dessus de nos têtes.' }
+    { id: 'grenier', label: 'Un vide-greniers', no: 'Offrir un grille-pain de 1987, c’est audacieux.' },
+    { id: 'vins', label: 'Une foire aux vins', no: 'Le gobelet t’a emportée un peu loin.' }
   ];
   var CITY_CHOICES = [
     { id: 'toulouse', label: 'Toulouse', no: 'La ville rose ne dort que d’un œil. Ce n’est pas elle.' },
@@ -392,7 +398,7 @@
     { id: 'rochelle', label: 'La Rochelle', no: 'Belles tours, mauvaise réponse.' },
     { id: 'biarritz', label: 'Biarritz', no: 'Des vagues, oui. Un lion bleu, non.' }
   ];
-  var CITY_HINTS = ['Indice : ma place de la Bourse se regarde dans l’eau.', 'Indice : la Garonne me traverse.'];
+  var CITY_HINTS = ['Les marins voyaient une lune dans la courbe de mon port.', 'Mon lion bleu monte la garde sur la rive droite.', 'La Garonne me traverse et les cannelés sont chez eux.'];
 
   var VIEWS = {};
 
@@ -461,7 +467,10 @@
     var tried = state.bagTried[i] || (state.bagTried[i] = []);
     root.appendChild(el('<p class="steps">Objet ' + (i + 1) + ' sur ' + BAG.length + '</p>'));
     root.appendChild(el('<p class="question">« ' + item.q + ' »</p>'));
-    var grid = choices(root, item.a, {
+    var box = el('<div class="screen"></div>');
+    root.appendChild(box);
+    var unlock = hintLadder(box, item.hints, function () { return state.bagHints[i] || 0; }, function (n) { state.bagHints[i] = n; });
+    choices(root, item.a, {
       tried: tried,
       onGood: function () {
         say(item.win);
@@ -469,16 +478,30 @@
         save(); busy = true;
         later(function () { render(); }, 1500);
       },
-      onBad: function (c) { say(c.no + ' ' + item.hints[Math.min(tried.length, 2) - 1], true); }
+      onBad: function (c) { unlock(); say(c.no, true); }
     });
-    var msg = el('<p class="msg warn" role="status"></p>');
-    root.appendChild(msg);
-    if (tried.length) say(item.hints[Math.min(tried.length, 2) - 1], true);
+    root.appendChild(el('<p class="msg warn" role="status"></p>'));
+    root.appendChild(unlock.link);
   };
+  /* Indices progressifs : léger, intermédiaire, révélateur. */
+  function hintLadder(box, list, get, set) {
+    var link = el('<button type="button" class="link">J’ai besoin d’un indice</button>');
+    function unlock() {
+      var n = get();
+      if (n >= list.length) return;
+      box.appendChild(el(clueHtml(n, list[n]))); set(n + 1); save();
+      link.hidden = n + 1 >= list.length;
+    }
+    for (var h = 0; h < get(); h++) box.appendChild(el(clueHtml(h, list[h])));
+    link.hidden = get() >= list.length;
+    on(link, function () { if (busy) return; sound('tap'); unlock(); reveal(box.lastChild); });
+    unlock.link = link;
+    return unlock;
+  }
   function bagSummary(root) {
     root.classList.add('center');
     root.appendChild(el('<ul class="found" aria-label="Objets trouvés"><li>' + ICONS.tenue + '</li><li style="animation-delay:.25s">' + ICONS.baskets + '</li><li style="animation-delay:.5s">' + ICONS.gourde + '</li></ul>'));
-    root.appendChild(el('<p class="question">Hmm… Une tenue de sport, des baskets et une bouteille d’eau…</p>'));
+    root.appendChild(el('<p class="question">Hmm… Une tenue de sport, des baskets et une gourde…</p>'));
     root.appendChild(el('<p>Je crois que tu commences à comprendre le programme.</p>'));
     root.appendChild(el('<p><strong>Mais tu n’as encore rien vu.</strong></p>'));
     button(root, 'Passer à l’épreuve suivante', next);
@@ -488,6 +511,7 @@
     root.appendChild(el('<h1>Épreuve n°2 : trouve le lieu</h1>'));
     if (state.gymFound) return nameView(root);
     root.appendChild(el('<p>Demain, je t’emmène découvrir un endroit que j’ai particulièrement envie de te faire connaître. Quelques indices vont t’aider.</p>'));
+    root.appendChild(el('<p class="question">« ' + GYM_RIDDLE + ' »</p>'));
     var box = el('<div class="screen"></div>');
     for (var i = 0; i < state.gymClues; i++) box.appendChild(el(clueHtml(i, GYM_CLUES[i])));
     root.appendChild(box);
@@ -520,6 +544,7 @@
   function nameView(root) {
     root.appendChild(el('<p class="question">Maintenant, il faut trouver le nom de cet endroit.</p>'));
     root.appendChild(el('<p>Deux mots, et quelques lettres pièges. Touche les lettres dans le bon ordre ; touche une case pour retirer la sienne.</p>'));
+    root.appendChild(el('<p class="question">« ' + NAME_RIDDLE + ' »</p>'));
     var slots = el('<div class="slots"><div class="word"></div><div class="word"></div></div>');
     var tiles = el('<div class="tiles"></div>');
     var picked = state.picked;
@@ -598,17 +623,18 @@
 
   VIEWS.market = function (root) {
     root.appendChild(el('<h1>Épreuve n°3 : devine la fin de notre journée</h1>'));
+    root.appendChild(el('<p class="question">« ' + MARKET_RIDDLE + ' »</p>'));
     var box = el('<div class="screen"></div>');
     for (var i = 0; i < state.marketClues; i++) box.appendChild(el(clueHtml(i, MARKET_CLUES[i])));
     root.appendChild(box);
     var more = el('<button type="button" class="link">Débloquer l’indice suivant</button>');
     function unlock() {
-      if (state.marketClues >= 4) return;
+      if (state.marketClues >= 3) return;
       box.appendChild(el(clueHtml(state.marketClues, MARKET_CLUES[state.marketClues])));
       state.marketClues++; save();
-      more.hidden = state.marketClues >= 4;
+      more.hidden = state.marketClues >= 3;
     }
-    more.hidden = state.marketClues >= 4 || state.marketDone;
+    more.hidden = state.marketClues >= 3 || state.marketDone;
     on(more, function () { sound('tap'); unlock(); });
     root.appendChild(more);
     choices(root, MARKET_CHOICES, {
@@ -629,22 +655,20 @@
 
   VIEWS.city = function (root) {
     root.appendChild(el('<h1>Une dernière petite énigme</h1>'));
-    root.appendChild(el('<p class="question">« On me surnomme la Belle Endormie. J’ai un miroir qu’on n’accroche à aucun mur, et un lion bleu veille sur l’une de mes places. »</p>'));
+    root.appendChild(el('<p class="question">« On me dit belle quand je dors. Je me regarde dans un miroir où l’on marche pieds nus, un fauve a pris chez moi la couleur du ciel, et mon fleuve me dessine en croissant. »</p>'));
     var box = el('<div class="screen"></div>');
-    for (var i = 0; i < state.cityHints; i++) box.appendChild(el(clueHtml(i, CITY_HINTS[i])));
     root.appendChild(box);
+    var unlock = hintLadder(box, CITY_HINTS, function () { return state.cityHints; }, function (n) { state.cityHints = n; });
     choices(root, CITY_CHOICES, {
       tried: state.cityTried, solved: state.cityDone, quiet: true,
       onGood: function () {
         state.cityDone = true; jump('reveal2');
       },
-      onBad: function (c) {
-        say(c.no, true);
-        if (state.cityHints < CITY_HINTS.length) { box.appendChild(el(clueHtml(state.cityHints, CITY_HINTS[state.cityHints]))); state.cityHints++; }
-      }
+      onBad: function (c) { unlock(); say(c.no, true); }
     });
     root.appendChild(el('<p class="msg warn" role="status"></p>'));
-    if (state.cityDone) button(root, 'Revoir la surprise', next);
+    if (state.cityDone) { unlock.link.hidden = true; button(root, 'Revoir la surprise', next); }
+    else root.appendChild(unlock.link);
   };
 
   VIEWS.reveal2 = function (root) {
@@ -673,7 +697,7 @@
     inner.appendChild(el('<article class="plan"><div class="art">' + picture(marketArt(), CONFIG.photoFete) + '</div><h2>MARCHÉ DE NOËL DE BORDEAUX</h2><p>Une promenade, des lumières, des gourmandises et un joli moment à deux.</p></article>'));
     root.appendChild(inv);
     root.appendChild(el('<div class="word-final"><p>Voilà le programme que je t’ai préparé.</p><p>Alors, prépare tes affaires, mets ta plus belle tenue et garde-moi un peu de ton énergie.</p><p>Demain, je m’occupe de tout.</p><p>Le plus important pour moi, ce n’est pas vraiment l’endroit où on va aller.</p><p>C’est de pouvoir profiter de cette journée avec toi.</p><p>Je t’aime. ❤️</p></div>'));
-    if (CONFIG.rappelSac) root.appendChild(el('<p class="bag">Dans ton sac : tenue de sport, baskets, bouteille d’eau, serviette, de quoi te doucher et une tenue chaude pour la soirée.</p>'));
+    if (CONFIG.rappelSac) root.appendChild(el('<p class="bag">Dans ton sac : tenue de sport, baskets, gourde, serviette, de quoi te doucher et une tenue chaude pour la soirée.</p>'));
     button(root, 'J’ACCEPTE CETTE JOURNÉE AVEC TOI ❤️', function () { state.accepted = true; save(); render(); });
     later(function () { burst(90, { fall: true, hearts: true }); }, 900);
   };
