@@ -139,9 +139,23 @@ p{text-wrap:pretty}
 .photo{width:100%;aspect-ratio:4/3;border-radius:12rem 12rem .4rem .4rem;overflow:hidden;border:1px solid var(--or);padding:.4rem;animation:rise 1s 1.3s both}
 .photo>div{position:relative;width:100%;height:100%;border-radius:12rem 12rem .2rem .2rem;overflow:hidden}
 .photo svg,.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.clip{position:relative;width:min(100%,18rem,36vh);min-width:13rem;aspect-ratio:9/16;border:1px solid var(--or);border-radius:1rem;padding:.4rem;animation:rise 1s 1.3s both}
-.clip video{display:block;width:100%;height:100%;object-fit:cover;border-radius:.7rem;background:#12030b}
-.unmute{position:absolute;left:50%;bottom:1.1rem;transform:translateX(-50%);white-space:nowrap;padding:.55rem 1rem;border-radius:2rem;border:1px solid var(--or);background:rgba(58,10,34,.85);color:var(--creme);font-weight:600}
+.clip{width:min(100%,15rem,30vh);min-width:11rem;aspect-ratio:9/16;border:1px solid var(--or);border-radius:1rem;padding:.4rem;animation:rise 1s 1.1s both}
+.clip>div{height:100%}
+.clip img{display:block;width:100%;height:100%;object-fit:cover;border-radius:.7rem}
+.immersed{overflow:hidden}
+.immerse{position:fixed;inset:0;z-index:8;background:#000;color:var(--creme);animation:zoom 1.1s cubic-bezier(.7,0,.2,1) both}
+.immerse video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:dive 2s cubic-bezier(.2,.7,.2,1) both}
+.immerse video{object-position:20% 50%}
+@keyframes zoom{from{clip-path:var(--from)}to{clip-path:inset(0 0 0 0 round 0)}}
+@keyframes dive{from{transform:scale(1.18)}to{transform:none}}
+.cap{position:absolute;left:0;right:0;top:0;padding:calc(2rem + env(safe-area-inset-top)) 1.4rem 4rem;text-align:center;background:linear-gradient(rgba(20,3,12,.85),transparent);text-shadow:0 2px 12px rgba(0,0,0,.7);animation:cap 6s 1s both;pointer-events:none}
+.cap h2{font-size:clamp(1.6rem,7.5vw,2.3rem);color:var(--or-clair)}
+.cap p{margin-top:.6rem}
+@keyframes cap{0%{opacity:0;transform:translateY(-12px)}12%,80%{opacity:1;transform:none}100%{opacity:0}}
+.bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:.7rem;padding:3rem 1.35rem calc(1.4rem + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(20,3,12,.85));animation:rise .8s 3s both}
+.unmute{padding:.5rem 1rem;border-radius:2rem;border:1px solid var(--or);background:rgba(58,10,34,.7);color:var(--creme);font-size:.9rem}
+.immerse .btn{background:var(--creme);border-color:var(--creme);color:var(--bordeaux);box-shadow:none}
+@media (min-aspect-ratio:3/4){.immerse video{object-fit:contain}}
 .after{animation:rise .9s 1.8s both}
 .tw{animation:twinkle 2.4s ease-in-out infinite}
 @keyframes twinkle{50%{opacity:.25}}

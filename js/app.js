@@ -203,29 +203,52 @@
     v.pause();
   }, true);
 
-  /* Sans fichier vidéo, on garde l'illustration. */
-  function media(root, video, poster, art) {
-    if (!video) { root.appendChild(el('<div class="photo"><div>' + picture(art, poster) + '</div></div>')); return; }
-    var box = el('<div class="clip"></div>');
+  /* L'affiche s'installe dans l'écran, puis s'ouvre en plein écran avec la vidéo.
+     Sans fichier vidéo, on garde l'illustration. */
+  function media(root, video, poster, art, scene) {
+    var frame = el('<div class="' + (video ? 'clip' : 'photo') + '"><div>' + (video ? '<img src="' + poster + '" alt="">' : picture(art, poster)) + '</div></div>');
+    root.appendChild(frame);
+    if (video) later(function () { immerse(frame, video, poster, scene); }, scene.delay);
+  }
+  function immerse(frame, video, poster, scene) {
+    var box = el('<div class="immerse ' + scene.cls + '" role="dialog" aria-modal="true" aria-label="' + scene.title + '"></div>');
     var v = clip(video, poster);
-    var unmute = el('<button type="button" class="unmute" hidden>Activer le son</button>');
+    var cap = el('<div class="cap"><h2>' + scene.title + '</h2>' + (scene.text ? '<p>' + scene.text + '</p>' : '') + '</div>');
+    var bar = el('<div class="bar"></div>');
+    var unmute = el('<button type="button" class="unmute"></button>');
+    function label() { unmute.textContent = v.muted ? 'Activer le son' : 'Couper le son'; }
+    on(unmute, function () {
+      v.muted = !v.muted; state.sound = !v.muted; save(); chrome(); label();
+      var p = v.play(); if (p && p.catch) p.catch(noop);
+    });
+    var cont = el('<button type="button" class="btn">' + scene.next + '</button>');
+    on(cont, function () { sound('tap'); next(); });
+    bar.appendChild(unmute); bar.appendChild(cont);
+    box.appendChild(v); box.appendChild(cap); box.appendChild(bar);
+    var r = frame.getBoundingClientRect();
+    function px(n) { return Math.max(0, Math.round(n)) + 'px'; }
+    box.style.setProperty('--from', 'inset(' + px(r.top) + ' ' + px(innerWidth - r.right) + ' ' + px(innerHeight - r.bottom) + ' ' + px(r.left) + ' round 16px)');
+    document.body.appendChild(box);
+    document.body.classList.add('immersed');
+    stopFx();
+    v.onerror = closeImmersion;
     v.controls = false;
     v.muted = !state.sound;
-    v.onerror = function () { box.className = 'photo'; box.innerHTML = '<div>' + art + '</div>'; };
-    on(unmute, function () {
-      state.sound = true; save(); chrome();
-      v.muted = false; v.play(); unmute.hidden = true;
-    });
-    box.appendChild(v); box.appendChild(unmute);
-    root.appendChild(box);
     if (v.readyState) v.currentTime = 0;
-    if (REDUCED) { v.controls = true; return; }
+    label();
+    if (REDUCED) v.controls = true;
     var p = v.play();
     if (p && p.catch) p.catch(function () {
       if (!v.isConnected) return;
-      v.muted = true; unmute.hidden = false;
+      v.muted = true; label();
       var q = v.play(); if (q && q.catch) q.catch(function () { v.controls = true; });
     });
+    cont.focus({ preventScroll: true });
+  }
+  function closeImmersion() {
+    var box = document.querySelector('.immerse');
+    if (box) box.remove();
+    document.body.classList.remove('immersed');
   }
 
   /* ===== Navigation ===== */
@@ -241,7 +264,7 @@
     $('#btn-sound', document).setAttribute('aria-pressed', String(state.sound));
   }
   function render() {
-    clearTimers(); busy = false; stopFx(); pauseClips(); chrome();
+    clearTimers(); busy = false; stopFx(); pauseClips(); closeImmersion(); chrome();
     app.innerHTML = '';
     var screen = el('<section class="screen"></section>');
     app.appendChild(screen);
@@ -559,8 +582,8 @@
     if (state.nameDone) { help.hidden = true; button(root, 'Revoir la surprise', function () { go('reveal1'); }); }
   }
 
-  function celebrate(video) {
-    if (!video) sound('reveal'); // sinon la vidéo fournit le son
+  function celebrate() {
+    sound('reveal');
     document.body.appendChild(el('<div class="flash" aria-hidden="true"></div>'));
     var f = document.querySelector('.flash');
     setTimeout(function () { f.remove(); }, 1800);
@@ -569,10 +592,13 @@
 
   VIEWS.reveal1 = function (root) {
     root.classList.add('center');
-    celebrate(CONFIG.videoSport);
+    celebrate();
     root.appendChild(el('<h1 class="shout">SURPRISE !</h1>'));
     root.appendChild(el('<h2 class="dest">DEMAIN, ON VA AU CORONA GYM' + (CONFIG.villeDansPremiereRevelation ? ' À BORDEAUX' : '') + ' !</h2>'));
-    media(root, CONFIG.videoSport, CONFIG.photoSport, gymArt());
+    media(root, CONFIG.videoSport, CONFIG.photoSport, gymArt(), {
+      cls: 'sport', delay: 2400, next: 'Continuer',
+      title: 'DEMAIN, ON VA AU CORONA GYM' + (CONFIG.villeDansPremiereRevelation ? ' À BORDEAUX' : '') + ' !',
+      text: 'On va pouvoir découvrir cet endroit ensemble et faire notre petite séance de sport.' });
     root.appendChild(el('<p class="after">On va pouvoir découvrir cet endroit ensemble et faire notre petite séance de sport.</p>'));
     show(button(root, 'Continuer', next), 2400);
   };
@@ -639,10 +665,12 @@
 
   VIEWS.reveal2 = function (root) {
     root.classList.add('center');
-    celebrate(CONFIG.videoFete);
+    celebrate();
     root.appendChild(el('<h1 class="dest">ET POUR TERMINER NOTRE JOURNÉE…</h1>'));
     root.appendChild(el('<h2 class="shout" style="font-size:clamp(1.8rem,9vw,2.6rem);animation-delay:1.1s">DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️</h2>'));
-    media(root, CONFIG.videoFete, CONFIG.photoFete, marketArt());
+    media(root, CONFIG.videoFete, CONFIG.photoFete, marketArt(), {
+      cls: 'fete', delay: 3000, next: 'Voir notre journée',
+      title: 'DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️', text: '' });
     show(button(root, 'Voir notre journée', next), 2600);
   };
 
@@ -678,10 +706,8 @@
     if (i > 0) { sound('tap'); go(ORDER[i - 1]); }
   });
   on(document.getElementById('btn-sound'), function () { state.sound = !state.sound; save(); chrome();
-    var v = app.querySelector('video');
-    if (!v) { sound('good'); return; }
-    v.muted = !state.sound;
-    if (state.sound) { v.play(); var u = $('.unmute'); if (u) u.hidden = true; } });
+    sound('good');
+  });
   function closeModal() { modal.hidden = true; document.getElementById('btn-restart').focus(); }
   on(document.getElementById('btn-restart'), function () { modal.hidden = false; document.getElementById('modal-no').focus(); });
   on(document.getElementById('modal-no'), closeModal);
