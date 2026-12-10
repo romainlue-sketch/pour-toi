@@ -16,16 +16,17 @@
     rappelSac: true
   };
 
-  var KEY = 'dossier-secret-v3';
-  var ORDER = ['intro', 'letter', 'bag', 'place', 'reveal1', 'bridge', 'market', 'city', 'reveal2', 'final'];
-  var STAGE = { intro: 0, letter: 1, bag: 2, place: 3, reveal1: 3, bridge: 4, market: 4, city: 4, reveal2: 4, final: 5 };
+  var KEY = 'dossier-secret-v4';
+  var ORDER = ['dispo', 'yes', 'quiz', 'send', 'intro', 'letter', 'bag', 'place', 'reveal1', 'bridge', 'market', 'city', 'reveal2', 'final'];
+  var STAGE = { dispo: 0, nope: 0, yes: 0, quiz: 0, send: 0, intro: 0, letter: 1, bag: 2, place: 3, reveal1: 3, bridge: 4, market: 4, city: 4, reveal2: 4, final: 5 };
   var STAGE_NAMES = ['Le dossier', 'La lettre', 'Le sac mystère', 'Le lieu mystère', 'La dernière surprise', 'Nous deux'];
-  var NIGHT = { intro: 1, reveal1: 1, bridge: 1, reveal2: 1, final: 1 };
+  var NIGHT = { dispo: 1, nope: 1, yes: 1, intro: 1, reveal1: 1, bridge: 1, reveal2: 1, final: 1 };
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function fresh() {
     return {
-      screen: 'intro', sound: true, letterSeen: false,
+      screen: 'dispo', sound: true, letterSeen: false,
+      qStep: 0, answers: {}, sent: false,
       bagStep: 0, bagTried: {}, bagHints: {}, bagDone: false,
       gymClues: 0, gymTried: [], gymFound: false, picked: [], nameHints: 0, nameDone: false,
       marketClues: 0, marketTried: [], marketDone: false,
@@ -37,7 +38,7 @@
     var s = fresh();
     try {
       var saved = JSON.parse(localStorage.getItem(KEY));
-      if (saved && ORDER.indexOf(saved.screen) > -1) for (var k in s) if (k in saved && typeof saved[k] === typeof s[k]) s[k] = saved[k];
+      if (saved && (saved.screen === 'nope' || ORDER.indexOf(saved.screen) > -1)) for (var k in s) if (k in saved && typeof saved[k] === typeof s[k]) s[k] = saved[k];
     } catch (e) { /* stockage indisponible : on repart de zéro */ }
     return s;
   }
@@ -265,7 +266,7 @@
     $('#stage-name', document).textContent = STAGE_NAMES[s];
     $('#progress', document).setAttribute('aria-valuenow', s + 1);
     $('#progress', document).setAttribute('aria-valuetext', 'Étape ' + (s + 1) + ' sur 6, ' + STAGE_NAMES[s]);
-    $('#btn-back', document).disabled = state.screen === 'intro' || state.accepted;
+    $('#btn-back', document).disabled = state.screen === 'dispo' || state.accepted;
     $('#btn-sound', document).setAttribute('aria-pressed', String(state.sound));
   }
   function render() {
@@ -402,12 +403,82 @@
 
   var VIEWS = {};
 
+  var QUESTIONS = [
+    'Qu’est-ce que tu trouves le plus attirant chez Romain ?',
+    'Quel est ton plus beau souvenir avec lui ?',
+    'Quel est ton voyage de rêve avec lui ?',
+    'À quel moment tu t’es dit qu’il te plaisait vraiment ?',
+    'Qu’est-ce que tu aimerais que vous fassiez plus souvent tous les deux ?',
+    'C’est quoi, pour toi, la soirée parfaite à deux ?',
+    'Qu’est-ce que tu as envie de lui dire et que tu ne dis pas assez ?'
+  ];
+
+  VIEWS.dispo = function (root) {
+    root.classList.add('center', 'bridge');
+    root.appendChild(el('<h1>Es-tu disponible vendredi après-midi ?</h1>'));
+    button(root, 'Oui', function () { go('yes'); });
+    button(root, 'Non', function () { go('nope'); }, 'ghost');
+  };
+
+  VIEWS.nope = function (root) {
+    root.classList.add('center', 'bridge');
+    root.appendChild(el('<h1>Ok, tant pis.</h1>'));
+  };
+
+  VIEWS.yes = function (root) {
+    root.classList.add('center', 'bridge');
+    root.appendChild(el('<h1>Ok !</h1>'));
+    root.appendChild(el('<p class="lead">Alors, pour avoir accès au programme que j’ai réservé, tu vas devoir répondre à quelques petites questions.</p>'));
+    button(root, 'Je réponds', next);
+  };
+
+  VIEWS.quiz = function (root) {
+    var i = Math.min(state.qStep, QUESTIONS.length - 1);
+    root.appendChild(el('<h1>Toi et moi</h1>'));
+    root.appendChild(el('<p class="steps">Question ' + (i + 1) + ' sur ' + QUESTIONS.length + '</p>'));
+    root.appendChild(el('<label class="question" for="answer">' + QUESTIONS[i] + '</label>'));
+    var area = el('<textarea class="answer" id="answer" rows="4" maxlength="400" placeholder="Écris ta réponse ici"></textarea>');
+    area.value = state.answers[i] || '';
+    area.addEventListener('input', function () { state.answers[i] = area.value; state.sent = false; save(); });
+    root.appendChild(area);
+    root.appendChild(el('<p class="msg warn" role="status"></p>'));
+    button(root, i < QUESTIONS.length - 1 ? 'Question suivante' : 'J’ai fini', function () {
+      if (busy) return;
+      if (!area.value.trim()) { say('Écris-moi au moins un petit mot.', true); sound('bad'); area.focus(); return; }
+      if (i < QUESTIONS.length - 1) { state.qStep = i + 1; save(); render(); } else next();
+    });
+  };
+
+  function answersText() {
+    return 'Mes réponses 💌\n\n' + QUESTIONS.map(function (q, i) {
+      return (i + 1) + '. ' + q + '\n→ ' + (state.answers[i] || '').trim();
+    }).join('\n\n');
+  }
+  VIEWS.send = function (root) {
+    root.classList.add('center');
+    root.appendChild(el('<h1>Tes réponses sont prêtes</h1>'));
+    root.appendChild(el('<p>Romain ne les verra que si tu les lui envoies.</p>'));
+    var cont, skip;
+    function done() { state.sent = true; save(); cont.hidden = false; skip.hidden = true; }
+    button(root, 'Envoyer mes réponses à Romain', function () {
+      var text = answersText();
+      function sms() { done(); window.location.href = 'sms:?&body=' + encodeURIComponent(text); }
+      if (!navigator.share) return sms();
+      navigator.share({ text: text }).then(done, function (e) { if (!e || e.name !== 'AbortError') sms(); });
+    });
+    cont = button(root, 'Continuer', next, 'ghost');
+    skip = el('<button type="button" class="link">Continuer sans envoyer</button>');
+    on(skip, function () { sound('tap'); next(); });
+    root.appendChild(skip);
+    cont.hidden = !state.sent; skip.hidden = state.sent;
+  };
+
   VIEWS.intro = function (root) {
     root.classList.add('center');
     root.appendChild(el('<h1 class="lead">Une mission très spéciale t’attend.</h1>'));
     var env = el('<button type="button" class="env" aria-label="Ouvrir l’enveloppe"><span class="back"></span><span class="paper">Pour toi</span><span class="front"></span><span class="fold"></span><span class="label"><b>CONFIDENTIEL</b>à l’attention de toi</span><span class="flap"></span><span class="seal">' + SEAL + '</span></button>');
     root.appendChild(env);
-    root.appendChild(el('<p class="lead">Demain, une journée un peu particulière se prépare.</p>'));
+    root.appendChild(el('<p class="lead">Demain, un après-midi un peu particulier se prépare.</p>'));
     root.appendChild(el('<p class="lead">Mais avant de découvrir ce que je t’ai réservé, tu vas devoir résoudre quelques petites énigmes.</p>'));
     root.appendChild(el('<p class="lead">Alors, prête à jouer ?</p>'));
     function open() {
@@ -427,7 +498,7 @@
       'Je n’ai pas envie qu’on reste sur une mauvaise note.',
       'Tu comptes énormément pour moi, et j’ai envie qu’on profite de bons moments ensemble.',
       'Alors j’ai décidé de te préparer une petite surprise.',
-      'Demain, je t’invite pour une journée à deux.',
+      'Demain, je t’invite pour un après-midi à deux.',
       'Mais je ne vais pas te dévoiler le programme.',
       'Tu vas devoir le découvrir toute seule…',
       'Et crois-moi, tu vas devoir réfléchir un petit peu. ❤️'
@@ -616,13 +687,13 @@
   VIEWS.bridge = function (root) {
     root.classList.add('center', 'bridge');
     root.appendChild(el('<p>Mais attends…</p>'));
-    root.appendChild(el('<p>Tu croyais vraiment que la journée allait s’arrêter là ?</p>'));
+    root.appendChild(el('<p>Tu croyais vraiment que l’après-midi allait s’arrêter là ?</p>'));
     root.appendChild(el('<p>Il reste encore une dernière destination à découvrir.</p>'));
     show(button(root, 'Découvrir la dernière épreuve', next), 4200);
   };
 
   VIEWS.market = function (root) {
-    root.appendChild(el('<h1>Épreuve n°3 : devine la fin de notre journée</h1>'));
+    root.appendChild(el('<h1>Épreuve n°3 : devine la fin de notre après-midi</h1>'));
     root.appendChild(el('<p class="question">« ' + MARKET_RIDDLE + ' »</p>'));
     var box = el('<div class="screen"></div>');
     for (var i = 0; i < state.marketClues; i++) box.appendChild(el(clueHtml(i, MARKET_CLUES[i])));
@@ -673,7 +744,7 @@
 
   VIEWS.reveal2 = function (root) {
     reveal_(root, CONFIG.videoFete, CONFIG.photoFete, marketArt(), {
-      cls: 'fete', next: 'Voir notre journée',
+      cls: 'fete', next: 'Voir notre après-midi',
       title: 'DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️', text: '' });
   };
 
@@ -692,19 +763,21 @@
     root.appendChild(el(garland));
     var inv = el('<div class="invite"><div></div></div>'), inner = inv.firstChild;
     inner.appendChild(el('<div class="mono">' + SEAL + '</div>'));
-    inner.appendChild(el('<h1>NOTRE PETITE JOURNÉE</h1>'));
-    inner.appendChild(el('<article class="plan"><div class="art">' + picture(gymArt().replace(/id="gl"/, 'id="gl2"').replace(/url\(#gl\)/g, 'url(#gl2)'), CONFIG.photoSport) + '</div><h2>CORONA GYM</h2><p>Une séance de sport ensemble pour commencer la journée.</p></article>'));
+    inner.appendChild(el('<h1>NOTRE PETIT APRÈS-MIDI</h1>'));
+    inner.appendChild(el('<article class="plan"><div class="art">' + picture(gymArt().replace(/id="gl"/, 'id="gl2"').replace(/url\(#gl\)/g, 'url(#gl2)'), CONFIG.photoSport) + '</div><h2>CORONA GYM</h2><p>Une séance de sport ensemble pour commencer l’après-midi.</p></article>'));
     inner.appendChild(el('<article class="plan"><div class="art">' + picture(marketArt(), CONFIG.photoFete) + '</div><h2>MARCHÉ DE NOËL DE BORDEAUX</h2><p>Une promenade, des lumières, des gourmandises et un joli moment à deux.</p></article>'));
     root.appendChild(inv);
-    root.appendChild(el('<div class="word-final"><p>Voilà le programme que je t’ai préparé.</p><p>Alors, prépare tes affaires, mets ta plus belle tenue et garde-moi un peu de ton énergie.</p><p>Demain, je m’occupe de tout.</p><p>Le plus important pour moi, ce n’est pas vraiment l’endroit où on va aller.</p><p>C’est de pouvoir profiter de cette journée avec toi.</p><p>Je t’aime. ❤️</p></div>'));
+    root.appendChild(el('<div class="word-final"><p>Voilà le programme que je t’ai préparé.</p><p>Alors, prépare tes affaires, mets ta plus belle tenue et garde-moi un peu de ton énergie.</p><p>Demain, je m’occupe de tout.</p><p>Le plus important pour moi, ce n’est pas vraiment l’endroit où on va aller.</p><p>C’est de pouvoir profiter de cet après-midi avec toi.</p><p>Je t’aime. ❤️</p></div>'));
     if (CONFIG.rappelSac) root.appendChild(el('<p class="bag">Dans ton sac : tenue de sport, baskets, gourde, serviette, de quoi te doucher et une tenue chaude pour la soirée.</p>'));
-    button(root, 'J’ACCEPTE CETTE JOURNÉE AVEC TOI ❤️', function () { state.accepted = true; save(); render(); });
+    button(root, 'J’ACCEPTE CET APRÈS-MIDI AVEC TOI ❤️', function () { state.accepted = true; save(); render(); });
     later(function () { burst(90, { fall: true, hearts: true }); }, 900);
   };
 
   /* ===== Barre du haut ===== */
   var modal = document.getElementById('modal');
   on(document.getElementById('btn-back'), function () {
+    if (state.screen === 'nope') { sound('tap'); return go('dispo'); }
+    if (state.screen === 'quiz' && state.qStep > 0) { sound('tap'); state.qStep--; save(); return render(); }
     var i = ORDER.indexOf(state.screen);
     if (i > 0) { sound('tap'); go(ORDER[i - 1]); }
   });

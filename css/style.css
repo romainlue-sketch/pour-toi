@@ -119,6 +119,8 @@ p{text-wrap:pretty}
 .found svg{width:2rem;height:2rem;fill:none;stroke:var(--bordeaux);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
 @keyframes pop{from{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}}
 
+.answer{width:100%;font:1.05rem/1.5 var(--body);color:var(--brun);background:#fff;border:1px solid rgba(141,15,72,.3);border-radius:.5rem;padding:.8rem 1rem;resize:vertical;min-height:8rem}
+
 /* lettres à replacer */
 .slots{display:flex;flex-direction:column;align-items:center;gap:.55rem}
 .slots.bad{animation:shake .45s}
