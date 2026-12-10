@@ -139,8 +139,9 @@ p{text-wrap:pretty}
 .photo{width:100%;aspect-ratio:4/3;border-radius:12rem 12rem .4rem .4rem;overflow:hidden;border:1px solid var(--or);padding:.4rem;animation:rise 1s 1.3s both}
 .photo>div{position:relative;width:100%;height:100%;border-radius:12rem 12rem .2rem .2rem;overflow:hidden}
 .photo svg,.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.clip{width:min(100%,18rem,36vh);min-width:13rem;aspect-ratio:9/16;border:1px solid var(--or);border-radius:1rem;padding:.4rem;animation:rise 1s 1.3s both}
+.clip{position:relative;width:min(100%,18rem,36vh);min-width:13rem;aspect-ratio:9/16;border:1px solid var(--or);border-radius:1rem;padding:.4rem;animation:rise 1s 1.3s both}
 .clip video{display:block;width:100%;height:100%;object-fit:cover;border-radius:.7rem;background:#12030b}
+.unmute{position:absolute;left:50%;bottom:1.1rem;transform:translateX(-50%);white-space:nowrap;padding:.55rem 1rem;border-radius:2rem;border:1px solid var(--or);background:rgba(58,10,34,.85);color:var(--creme);font-weight:600}
 .after{animation:rise .9s 1.8s both}
 .tw{animation:twinkle 2.4s ease-in-out infinite}
 @keyframes twinkle{50%{opacity:.25}}

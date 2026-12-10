@@ -7,7 +7,7 @@
     // puis écris par exemple 'assets/photo-1.jpg'. Vide = illustration dessinée.
     photoSport: 'assets/photo-1.jpg',
     photoFete: 'assets/photo-2.jpg',
-    // Vidéos affichées aux révélations (sans le son).
+    // Vidéos affichées aux révélations, avec leur son.
     videoSport: 'assets/clip-1.mp4',
     videoFete: 'assets/clip-2.mp4',
     // true : la 1re révélation annonce déjà la ville (l'énigme de la ville devient inutile).
@@ -176,17 +176,56 @@
   }
   function picture(art, src) { return art + (src ? '<img src="' + src + '" alt="" onerror="this.remove()">' : ''); }
 
-  /* Vidéo d'une révélation ; sans fichier, on garde l'illustration. */
+  /* Vidéos des révélations. Un seul lecteur par fichier, réutilisé :
+     l'iPhone n'autorise le son que sur un lecteur déjà « touché » par un geste. */
+  var clips = {};
+  function noop() {}
+  function clip(src, poster) {
+    var v = clips[src];
+    if (!v) {
+      v = clips[src] = document.createElement('video');
+      v.loop = true; v.preload = 'auto'; v.poster = poster;
+      v.setAttribute('playsinline', '');
+      v.src = src;
+    }
+    return v;
+  }
+  function pauseClips() { for (var k in clips) clips[k].pause(); }
+  document.addEventListener('click', function () {
+    var gym = state.screen === 'place' || state.screen === 'bridge';
+    var fete = state.screen === 'city' || state.screen === 'final';
+    var src = gym ? CONFIG.videoSport : fete ? CONFIG.videoFete : '';
+    if (!src || !state.sound) return;
+    var v = clip(src, gym ? CONFIG.photoSport : CONFIG.photoFete);
+    if (v.isConnected) return;
+    v.muted = false;
+    var p = v.play(); if (p && p.catch) p.catch(noop);
+    v.pause();
+  }, true);
+
+  /* Sans fichier vidéo, on garde l'illustration. */
   function media(root, video, poster, art) {
     if (!video) { root.appendChild(el('<div class="photo"><div>' + picture(art, poster) + '</div></div>')); return; }
-    var box = el('<div class="clip"><video src="' + video + '" poster="' + poster + '" muted loop playsinline preload="auto"></video></div>');
-    var v = box.firstChild;
-    v.muted = true;
+    var box = el('<div class="clip"></div>');
+    var v = clip(video, poster);
+    var unmute = el('<button type="button" class="unmute" hidden>Activer le son</button>');
+    v.controls = false;
+    v.muted = !state.sound;
     v.onerror = function () { box.className = 'photo'; box.innerHTML = '<div>' + art + '</div>'; };
+    on(unmute, function () {
+      state.sound = true; save(); chrome();
+      v.muted = false; v.play(); unmute.hidden = true;
+    });
+    box.appendChild(v); box.appendChild(unmute);
     root.appendChild(box);
+    if (v.readyState) v.currentTime = 0;
     if (REDUCED) { v.controls = true; return; }
     var p = v.play();
-    if (p && p.catch) p.catch(function () { v.controls = true; });
+    if (p && p.catch) p.catch(function () {
+      if (!v.isConnected) return;
+      v.muted = true; unmute.hidden = false;
+      var q = v.play(); if (q && q.catch) q.catch(function () { v.controls = true; });
+    });
   }
 
   /* ===== Navigation ===== */
@@ -202,7 +241,7 @@
     $('#btn-sound', document).setAttribute('aria-pressed', String(state.sound));
   }
   function render() {
-    clearTimers(); busy = false; stopFx(); chrome();
+    clearTimers(); busy = false; stopFx(); pauseClips(); chrome();
     app.innerHTML = '';
     var screen = el('<section class="screen"></section>');
     app.appendChild(screen);
@@ -520,8 +559,8 @@
     if (state.nameDone) { help.hidden = true; button(root, 'Revoir la surprise', function () { go('reveal1'); }); }
   }
 
-  function celebrate() {
-    sound('reveal');
+  function celebrate(video) {
+    if (!video) sound('reveal'); // sinon la vidéo fournit le son
     document.body.appendChild(el('<div class="flash" aria-hidden="true"></div>'));
     var f = document.querySelector('.flash');
     setTimeout(function () { f.remove(); }, 1800);
@@ -530,7 +569,7 @@
 
   VIEWS.reveal1 = function (root) {
     root.classList.add('center');
-    celebrate();
+    celebrate(CONFIG.videoSport);
     root.appendChild(el('<h1 class="shout">SURPRISE !</h1>'));
     root.appendChild(el('<h2 class="dest">DEMAIN, ON VA AU CORONA GYM' + (CONFIG.villeDansPremiereRevelation ? ' À BORDEAUX' : '') + ' !</h2>'));
     media(root, CONFIG.videoSport, CONFIG.photoSport, gymArt());
@@ -600,7 +639,7 @@
 
   VIEWS.reveal2 = function (root) {
     root.classList.add('center');
-    celebrate();
+    celebrate(CONFIG.videoFete);
     root.appendChild(el('<h1 class="dest">ET POUR TERMINER NOTRE JOURNÉE…</h1>'));
     root.appendChild(el('<h2 class="shout" style="font-size:clamp(1.8rem,9vw,2.6rem);animation-delay:1.1s">DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️</h2>'));
     media(root, CONFIG.videoFete, CONFIG.photoFete, marketArt());
@@ -638,7 +677,11 @@
     var i = ORDER.indexOf(state.screen);
     if (i > 0) { sound('tap'); go(ORDER[i - 1]); }
   });
-  on(document.getElementById('btn-sound'), function () { state.sound = !state.sound; save(); chrome(); sound('good'); });
+  on(document.getElementById('btn-sound'), function () { state.sound = !state.sound; save(); chrome();
+    var v = app.querySelector('video');
+    if (!v) { sound('good'); return; }
+    v.muted = !state.sound;
+    if (state.sound) { v.play(); var u = $('.unmute'); if (u) u.hidden = true; } });
   function closeModal() { modal.hidden = true; document.getElementById('btn-restart').focus(); }
   on(document.getElementById('btn-restart'), function () { modal.hidden = false; document.getElementById('modal-no').focus(); });
   on(document.getElementById('modal-no'), closeModal);
