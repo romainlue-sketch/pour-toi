@@ -5,15 +5,18 @@
   var CONFIG = {
     // Photos facultatives : place tes fichiers dans assets/ avec des noms neutres,
     // puis écris par exemple 'assets/photo-1.jpg'. Vide = illustration dessinée.
-    photoSport: '',
-    photoFete: '',
+    photoSport: 'assets/photo-1.jpg',
+    photoFete: 'assets/photo-2.jpg',
+    // Vidéos affichées aux révélations (sans le son).
+    videoSport: 'assets/clip-1.mp4',
+    videoFete: 'assets/clip-2.mp4',
     // true : la 1re révélation annonce déjà la ville (l'énigme de la ville devient inutile).
     villeDansPremiereRevelation: false,
     // Rappel des affaires à prendre sur l'écran final.
     rappelSac: true
   };
 
-  var KEY = 'dossier-secret-v1';
+  var KEY = 'dossier-secret-v2';
   var ORDER = ['intro', 'letter', 'bag', 'place', 'reveal1', 'bridge', 'market', 'city', 'reveal2', 'final'];
   var STAGE = { intro: 0, letter: 1, bag: 2, place: 3, reveal1: 3, bridge: 4, market: 4, city: 4, reveal2: 4, final: 5 };
   var STAGE_NAMES = ['Le dossier', 'La lettre', 'Le sac mystère', 'Le lieu mystère', 'La dernière surprise', 'Nous deux'];
@@ -173,6 +176,19 @@
   }
   function picture(art, src) { return art + (src ? '<img src="' + src + '" alt="" onerror="this.remove()">' : ''); }
 
+  /* Vidéo d'une révélation ; sans fichier, on garde l'illustration. */
+  function media(root, video, poster, art) {
+    if (!video) { root.appendChild(el('<div class="photo"><div>' + picture(art, poster) + '</div></div>')); return; }
+    var box = el('<div class="clip"><video src="' + video + '" poster="' + poster + '" muted loop playsinline preload="auto"></video></div>');
+    var v = box.firstChild;
+    v.muted = true;
+    v.onerror = function () { box.className = 'photo'; box.innerHTML = '<div>' + art + '</div>'; };
+    root.appendChild(box);
+    if (REDUCED) { v.controls = true; return; }
+    var p = v.play();
+    if (p && p.catch) p.catch(function () { v.controls = true; });
+  }
+
   /* ===== Navigation ===== */
   function chrome() {
     var s = STAGE[state.screen];
@@ -249,63 +265,70 @@
 
   /* ===== Écrans ===== */
   var BAG = [
-    { q: 'Tu risques d’en avoir besoin pour être à l’aise dans tes mouvements.', win: 'Bien vu. Souple, confortable, validée.',
+    { q: 'On la choisit pour ce qu’elle te laisse faire, bien avant ce qu’elle montre.', win: 'Bien vu. Souple, confortable, validée.',
       hints: ['Indice : pense à ce qui te laisse plier les genoux sans négocier.', 'Dernier indice : on peut transpirer dedans sans regret.'],
-      a: [{ id: 'robe', label: 'Une robe de soirée', icon: 'robe', no: 'Très élégante. Beaucoup moins pour lever la jambe.' },
-          { id: 'tenue', label: 'Une tenue de sport', icon: 'tenue', good: true },
-          { id: 'jean', label: 'Un jean slim', icon: 'jean', no: 'Ton jean demande déjà grâce.' },
-          { id: 'pyjama', label: 'Un pyjama', icon: 'pyjama', no: 'Confortable, oui. Mais je comptais te sortir du lit.' }] },
-    { q: 'Elles vont être tes meilleures alliées demain.', win: 'Exact. Tes pieds te remercient d’avance.',
-      hints: ['Indice : elles se portent par deux et adorent bouger.', 'Dernier indice : elles ont des lacets.'],
-      a: [{ id: 'talons', label: 'Des talons', icon: 'talons', no: 'Courageux. Je refuse d’appeler les secours.' },
-          { id: 'chaussons', label: 'Des chaussons', icon: 'chaussons', no: 'Ils ne quitteront pas le salon, désolé.' },
+      a: [{ id: 'jean', label: 'Un jean stretch', icon: 'jean', no: 'Il s’étire, mais jusqu’à un certain point.' },
+          { id: 'robe', label: 'Une combinaison chic', icon: 'robe', no: 'Très élégante. Beaucoup moins pour lever la jambe.' },
+          { id: 'pyjama', label: 'Un pyjama tout doux', icon: 'pyjama', no: 'Confortable, oui. Mais je comptais te sortir du lit.' },
+          { id: 'tenue', label: 'Une tenue de sport', icon: 'tenue', good: true }] },
+    { q: 'Elles viennent toujours à deux, et toute la journée repose sur elles.', win: 'Exact. Tes pieds te remercient d’avance.',
+      hints: ['Indice : elles sont faites pour bouger, pas pour se montrer.', 'Dernier indice : elles ont des lacets et une semelle qui amortit.'],
+      a: [{ id: 'talons', label: 'Des bottines à talons', icon: 'talons', no: 'Courageux. Je refuse d’appeler les secours.' },
           { id: 'baskets', label: 'Des baskets', icon: 'baskets', good: true },
-          { id: 'bottes', label: 'Des bottes de pluie', icon: 'bottes', no: 'La météo n’est pas le sujet. Pas encore.' }] },
-    { q: 'Après un petit effort, tu seras contente de l’avoir avec toi.', win: 'Parfait. Hydratation validée.',
-      hints: ['Indice : ça se remplit avant de partir.', 'Dernier indice : ça étanche la soif.'],
-      a: [{ id: 'parapluie', label: 'Un parapluie', icon: 'parapluie', no: 'Utile dehors, inutile quand on a soif.' },
-          { id: 'seche', label: 'Un sèche-cheveux', icon: 'seche', no: 'Bien essayé. Il n’étanche rien du tout.' },
-          { id: 'livre', label: 'Un roman', icon: 'livre', no: 'Je comptais un peu sur ta conversation.' },
-          { id: 'gourde', label: 'Une bouteille d’eau', icon: 'gourde', good: true }] }
+          { id: 'bottes', label: 'Des bottes fourrées', icon: 'bottes', no: 'Bien au chaud, mais clouée au sol.' },
+          { id: 'chaussons', label: 'Des chaussons', icon: 'chaussons', no: 'Ils ne quitteront pas le salon, désolé.' }] },
+    { q: 'Pleine au départ, vide à l’arrivée, et tu la remercieras entre deux efforts.', win: 'Parfait. Hydratation validée.',
+      hints: ['Indice : son contenu ne se recharge pas sur une prise.', 'Dernier indice : ce qu’il y a dedans étanche la soif, sans sucre.'],
+      a: [{ id: 'parapluie', label: 'Une batterie externe', icon: 'seche', no: 'Joli piège. Elle ne désaltère que ton téléphone.' },
+          { id: 'gourde', label: 'Une bouteille d’eau', icon: 'gourde', good: true },
+          { id: 'seche', label: 'Un thermos de chocolat', icon: 'gourde', no: 'En plein effort ? Ton estomac vote contre.' },
+          { id: 'livre', label: 'Une trousse de maquillage', icon: 'livre', no: 'Tu n’en as pas besoin, et ça ne se boit pas.' }] }
   ];
 
   var GYM_CLUES = [
-    'Ce lieu est destiné à celles et ceux qui aiment bouger, se dépasser et prendre soin de leur forme.',
-    'Tu y trouveras des machines, des équipements et de quoi réaliser une bonne séance.',
+    'Ici, on soulève des choses lourdes… pour les reposer exactement au même endroit.',
+    'On y compte en séries et en répétitions, et on en repart fatiguée avec le sourire.',
     'Son nom pourrait presque te faire penser à une célèbre boisson mexicaine… mais ici, on ne vient pas pour boire !'
   ];
   var GYM_CHOICES = [
     { id: 'spa', label: 'Un spa', no: 'Ça détend. Là, il va falloir contracter.' },
-    { id: 'bowling', label: 'Un bowling', no: 'Il y a bien des choses lourdes à soulever, mais pas de quilles.' },
+    { id: 'escalade', label: 'Une salle d’escalade', no: 'On y monte, alors qu’ici on soulève.' },
+    { id: 'bowling', label: 'Un bowling', no: 'Les boules sont lourdes, mais personne n’y fait de séries.' },
     { id: 'salle', label: 'Une salle de sport', good: true },
+    { id: 'pilates', label: 'Un studio de pilates', no: 'Tout près, mais il manque les charges bien lourdes.' },
     { id: 'resto', label: 'Un restaurant', no: 'Tu as faim, j’ai compris. Ce n’est pas ça.' }
   ];
   var NAME = 'CORONAGYM';
-  var SCRAMBLE = [4, 7, 0, 3, 8, 5, 1, 6, 2];
+  var LETTERS = NAME + 'ETI'; // les trois dernières sont des pièges
+  var SCRAMBLE = [4, 9, 7, 0, 3, 10, 8, 5, 1, 11, 6, 2];
   var NAME_HINTS = [
-    'Le premier mot a six lettres et commence par C. Le second dit ce qu’on y fait, en trois lettres.',
+    'Le premier mot a six lettres, le second trois. Trois lettres proposées ne servent à rien.',
     'Repense à la boisson de l’indice 3 : le premier mot se prononce presque pareil.',
     'Il commence par CORO… et se termine par GYM.'
   ];
   var MARKET_CLUES = [
-    'On est en plein dans la période de l’année où les villes commencent à briller de mille feux.',
-    'On y trouve des petits chalets en bois, des décorations et des illuminations.',
-    'On peut y manger des gourmandises, se promener et profiter de l’ambiance hivernale.',
-    'Cette destination est une tradition incontournable du mois de décembre.'
+    'La ville sort ses plus beaux bijoux quand la nuit tombe avant le goûter.',
+    'Des maisons de bois y poussent d’un coup, puis disparaissent avant le printemps.',
+    'On s’y réchauffe les doigts autour d’un gobelet, entre une odeur de sucre et une grande roue.',
+    'Elle ne dure que quelques semaines et se termine juste après Noël.'
   ];
   var MARKET_CHOICES = [
-    { id: 'centre', label: 'Un centre commercial', no: 'Des lumières, oui. Des chalets en bois, beaucoup moins.' },
+    { id: 'centre', label: 'Un centre commercial', no: 'Des lumières, oui. Des maisons de bois, beaucoup moins.' },
+    { id: 'foire', label: 'Une fête foraine', no: 'Tu brûles pour la roue, pas pour les maisons de bois.' },
     { id: 'parc', label: 'Un parc d’attractions', no: 'Les montagnes russes attendront une autre mission.' },
     { id: 'marche', label: 'Un marché de Noël', good: true },
+    { id: 'patinoire', label: 'Une patinoire', no: 'Ça glisse, et ça ne sent pas vraiment le sucre.' },
     { id: 'cine', label: 'Un cinéma', no: 'Les seules étoiles prévues sont au-dessus de nos têtes.' }
   ];
   var CITY_CHOICES = [
-    { id: 'toulouse', label: 'Toulouse', no: 'La ville rose est jolie, mais ce n’est pas là.' },
-    { id: 'biarritz', label: 'Biarritz', no: 'Des vagues, oui. La place de la Bourse, non.' },
+    { id: 'toulouse', label: 'Toulouse', no: 'La ville rose ne dort que d’un œil. Ce n’est pas elle.' },
+    { id: 'nantes', label: 'Nantes', no: 'Joli piège, elle a aussi son miroir d’eau. Mais ce n’est pas la Belle Endormie.' },
+    { id: 'lyon', label: 'Lyon', no: 'Le lion dans le nom, bien tenté.' },
     { id: 'bordeaux', label: 'Bordeaux', good: true },
-    { id: 'rochelle', label: 'La Rochelle', no: 'Belles tours, mauvaise réponse.' }
+    { id: 'rochelle', label: 'La Rochelle', no: 'Belles tours, mauvaise réponse.' },
+    { id: 'biarritz', label: 'Biarritz', no: 'Des vagues, oui. Un lion bleu, non.' }
   ];
-  var CITY_HINTS = ['Indice : elle se trouve dans le Sud-Ouest.', 'Indice : la Garonne la traverse.'];
+  var CITY_HINTS = ['Indice : ma place de la Bourse se regarde dans l’eau.', 'Indice : la Garonne me traverse.'];
 
   var VIEWS = {};
 
@@ -432,7 +455,7 @@
 
   function nameView(root) {
     root.appendChild(el('<p class="question">Maintenant, il faut trouver le nom de cet endroit.</p>'));
-    root.appendChild(el('<p>Deux mots. Touche les lettres dans le bon ordre ; touche une case pour retirer sa lettre.</p>'));
+    root.appendChild(el('<p>Deux mots, et quelques lettres pièges. Touche les lettres dans le bon ordre ; touche une case pour retirer la sienne.</p>'));
     var slots = el('<div class="slots"><div class="word"></div><div class="word"></div></div>');
     var tiles = el('<div class="tiles"></div>');
     var picked = state.picked;
@@ -444,16 +467,16 @@
       })(i);
     }
     SCRAMBLE.forEach(function (idx) {
-      var t = el('<button type="button" class="tile" data-i="' + idx + '">' + NAME[idx] + '</button>');
+      var t = el('<button type="button" class="tile" data-i="' + idx + '">' + LETTERS[idx] + '</button>');
       on(t, function () {
         if (busy || state.nameDone || picked.length >= NAME.length) return;
         picked.push(idx); sound('tap'); update(); check();
       });
       tiles.appendChild(t);
     });
-    function word() { return picked.map(function (i) { return NAME[i]; }).join(''); }
+    function word() { return picked.map(function (i) { return LETTERS[i]; }).join(''); }
     function update() {
-      $$('.slot', slots).forEach(function (s, i) { s.textContent = picked[i] === undefined ? '' : NAME[picked[i]]; });
+      $$('.slot', slots).forEach(function (s, i) { s.textContent = picked[i] === undefined ? '' : LETTERS[picked[i]]; });
       $$('.tile', tiles).forEach(function (t) { t.disabled = picked.indexOf(+t.dataset.i) > -1; });
       slots.classList.remove('bad'); save();
     }
@@ -486,9 +509,9 @@
       sound('tap');
       if (state.nameHints < NAME_HINTS.length) { addHint(); save(); reveal(hints.lastChild); return; }
       var k = 0;
-      while (k < picked.length && NAME[picked[k]] === NAME[k]) k++;
+      while (k < picked.length && LETTERS[picked[k]] === NAME[k]) k++;
       picked.length = k;
-      for (var j = 0; j < NAME.length; j++) if (NAME[j] === NAME[k] && picked.indexOf(j) < 0) { picked.push(j); break; }
+      for (var j = 0; j < LETTERS.length; j++) if (LETTERS[j] === NAME[k] && picked.indexOf(j) < 0) { picked.push(j); break; }
       update(); check();
     });
     root.appendChild(hints);
@@ -510,7 +533,7 @@
     celebrate();
     root.appendChild(el('<h1 class="shout">SURPRISE !</h1>'));
     root.appendChild(el('<h2 class="dest">DEMAIN, ON VA AU CORONA GYM' + (CONFIG.villeDansPremiereRevelation ? ' À BORDEAUX' : '') + ' !</h2>'));
-    root.appendChild(el('<div class="photo"><div>' + picture(gymArt(), CONFIG.photoSport) + '</div></div>'));
+    media(root, CONFIG.videoSport, CONFIG.photoSport, gymArt());
     root.appendChild(el('<p class="after">On va pouvoir découvrir cet endroit ensemble et faire notre petite séance de sport.</p>'));
     show(button(root, 'Continuer', next), 2400);
   };
@@ -556,7 +579,7 @@
 
   VIEWS.city = function (root) {
     root.appendChild(el('<h1>Une dernière petite énigme</h1>'));
-    root.appendChild(el('<p class="question">« Cette ville est connue pour son miroir d’eau, sa place de la Bourse et ses magnifiques illuminations en période de fêtes. »</p>'));
+    root.appendChild(el('<p class="question">« On me surnomme la Belle Endormie. J’ai un miroir qu’on n’accroche à aucun mur, et un lion bleu veille sur l’une de mes places. »</p>'));
     var box = el('<div class="screen"></div>');
     for (var i = 0; i < state.cityHints; i++) box.appendChild(el(clueHtml(i, CITY_HINTS[i])));
     root.appendChild(box);
@@ -580,7 +603,7 @@
     celebrate();
     root.appendChild(el('<h1 class="dest">ET POUR TERMINER NOTRE JOURNÉE…</h1>'));
     root.appendChild(el('<h2 class="shout" style="font-size:clamp(1.8rem,9vw,2.6rem);animation-delay:1.1s">DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️</h2>'));
-    root.appendChild(el('<div class="photo"><div>' + picture(marketArt(), CONFIG.photoFete) + '</div></div>'));
+    media(root, CONFIG.videoFete, CONFIG.photoFete, marketArt());
     show(button(root, 'Voir notre journée', next), 2600);
   };
 
