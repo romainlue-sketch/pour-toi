@@ -208,8 +208,7 @@
   function reveal_(root, video, poster, art, scene) {
     function still() {
       root.classList.add('center');
-      root.appendChild(el('<h1 class="shout">SURPRISE !</h1>'));
-      root.appendChild(el('<h2 class="dest">' + scene.title + '</h2>'));
+      root.appendChild(el('<h1 class="dest">' + scene.title + '</h1>'));
       root.appendChild(el('<div class="photo"><div>' + picture(art, poster) + '</div></div>'));
       if (scene.text) root.appendChild(el('<p class="after">' + scene.text + '</p>'));
       button(root, scene.next, next);
@@ -219,7 +218,7 @@
   function immerse(video, poster, scene, fallback) {
     var box = el('<div class="immerse ' + scene.cls + '" role="dialog" aria-modal="true" aria-label="' + scene.title + '"></div>');
     var v = clip(video, poster);
-    var cap = el('<div class="cap"><p class="hey">SURPRISE !</p><h2>' + scene.title + '</h2>' + (scene.text ? '<p>' + scene.text + '</p>' : '') + '</div>');
+    var cap = el('<div class="cap"><h2>' + scene.title + '</h2>' + (scene.text ? '<p>' + scene.text + '</p>' : '') + '</div>');
     var bar = el('<div class="bar"></div>');
     var unmute = el('<button type="button" class="unmute"></button>');
     function label() { unmute.textContent = v.muted ? 'Activer le son' : 'Couper le son'; }
