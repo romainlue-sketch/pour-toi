@@ -266,10 +266,11 @@
     $('#stage-name', document).textContent = STAGE_NAMES[s];
     $('#progress', document).setAttribute('aria-valuenow', s + 1);
     $('#progress', document).setAttribute('aria-valuetext', 'Étape ' + (s + 1) + ' sur 6, ' + STAGE_NAMES[s]);
-    $('#btn-back', document).disabled = state.screen === 'dispo' || state.accepted;
+    $('#btn-back', document).disabled = state.screen === 'dispo' || (state.screen === 'send' && state.sent) || state.accepted;
     $('#btn-sound', document).setAttribute('aria-pressed', String(state.sound));
   }
   function render() {
+    if (state.sent && state.screen === 'quiz') state.screen = 'send';
     clearTimers(); busy = false; stopFx(); pauseClips(); closeImmersion(); chrome();
     app.innerHTML = '';
     var screen = el('<section class="screen"></section>');
@@ -454,23 +455,38 @@
       return (i + 1) + '. ' + q + '\n→ ' + (state.answers[i] || '').trim();
     }).join('\n\n');
   }
+  /* Envoi obligatoire : « Continuer » n'apparaît qu'après le passage par l'envoi,
+     et les réponses sont alors figées. */
   VIEWS.send = function (root) {
     root.classList.add('center');
-    root.appendChild(el('<h1>Tes réponses sont prêtes</h1>'));
-    root.appendChild(el('<p>Romain ne les verra que si tu les lui envoies.</p>'));
-    var cont, skip;
-    function done() { state.sent = true; save(); cont.hidden = false; skip.hidden = true; }
-    button(root, 'Envoyer mes réponses à Romain', function () {
+    var title = el('<h1></h1>'), info = el('<p></p>');
+    root.appendChild(title); root.appendChild(info);
+    var send, cont;
+    function paint() {
+      title.textContent = state.sent ? 'Tes réponses sont parties' : 'Tes réponses sont prêtes';
+      info.textContent = state.sent ? 'Elles ne sont plus modifiables.' : 'Envoie-les à Romain pour continuer. Après l’envoi, tu ne pourras plus les modifier.';
+      send.textContent = state.sent ? 'Renvoyer mes réponses' : 'Envoyer mes réponses à Romain';
+      send.classList.toggle('ghost', state.sent);
+      cont.hidden = !state.sent;
+      chrome();
+    }
+    function done() { state.sent = true; save(); if (send.isConnected) paint(); }
+    function sms(text) {
+      function left() {
+        if (!document.hidden) return;
+        document.removeEventListener('visibilitychange', left);
+        done();
+      }
+      document.addEventListener('visibilitychange', left);
+      window.location.href = 'sms:?&body=' + encodeURIComponent(text);
+    }
+    send = button(root, '', function () {
       var text = answersText();
-      function sms() { done(); window.location.href = 'sms:?&body=' + encodeURIComponent(text); }
-      if (!navigator.share) return sms();
-      navigator.share({ text: text }).then(done, function (e) { if (!e || e.name !== 'AbortError') sms(); });
+      if (!navigator.share) return sms(text);
+      navigator.share({ text: text }).then(done, function (e) { if (!e || e.name !== 'AbortError') sms(text); });
     });
-    cont = button(root, 'Continuer', next, 'ghost');
-    skip = el('<button type="button" class="link">Continuer sans envoyer</button>');
-    on(skip, function () { sound('tap'); next(); });
-    root.appendChild(skip);
-    cont.hidden = !state.sent; skip.hidden = state.sent;
+    cont = button(root, 'Continuer', next);
+    paint();
   };
 
   VIEWS.intro = function (root) {
@@ -788,8 +804,9 @@
   on(document.getElementById('btn-restart'), function () { modal.hidden = false; document.getElementById('modal-no').focus(); });
   on(document.getElementById('modal-no'), closeModal);
   on(document.getElementById('modal-yes'), function () {
-    var keep = state.sound;
-    state = fresh(); state.sound = keep; save(); modal.hidden = true; render();
+    var keep = state.sound, sent = state.sent, answers = state.answers;
+    state = fresh(); state.sound = keep;
+    if (sent) { state.sent = true; state.answers = answers; } save(); modal.hidden = true; render();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
 
