@@ -203,17 +203,23 @@
     v.pause();
   }, true);
 
-  /* L'affiche s'installe dans l'écran, puis s'ouvre en plein écran avec la vidéo.
-     Sans fichier vidéo, on garde l'illustration. */
-  function media(root, video, poster, art, scene) {
-    var frame = el('<div class="' + (video ? 'clip' : 'photo') + '"><div>' + (video ? '<img src="' + poster + '" alt="">' : picture(art, poster)) + '</div></div>');
-    root.appendChild(frame);
-    if (video) later(function () { immerse(frame, video, poster, scene); }, scene.delay);
+  /* Révélation : la vidéo s'ouvre tout de suite en plein écran.
+     L'écran illustré ne sert que si la vidéo manque ou ne se charge pas. */
+  function reveal_(root, video, poster, art, scene) {
+    function still() {
+      root.classList.add('center');
+      root.appendChild(el('<h1 class="shout">SURPRISE !</h1>'));
+      root.appendChild(el('<h2 class="dest">' + scene.title + '</h2>'));
+      root.appendChild(el('<div class="photo"><div>' + picture(art, poster) + '</div></div>'));
+      if (scene.text) root.appendChild(el('<p class="after">' + scene.text + '</p>'));
+      button(root, scene.next, next);
+    }
+    if (video) immerse(video, poster, scene, still); else still();
   }
-  function immerse(frame, video, poster, scene) {
+  function immerse(video, poster, scene, fallback) {
     var box = el('<div class="immerse ' + scene.cls + '" role="dialog" aria-modal="true" aria-label="' + scene.title + '"></div>');
     var v = clip(video, poster);
-    var cap = el('<div class="cap"><h2>' + scene.title + '</h2>' + (scene.text ? '<p>' + scene.text + '</p>' : '') + '</div>');
+    var cap = el('<div class="cap"><p class="hey">SURPRISE !</p><h2>' + scene.title + '</h2>' + (scene.text ? '<p>' + scene.text + '</p>' : '') + '</div>');
     var bar = el('<div class="bar"></div>');
     var unmute = el('<button type="button" class="unmute"></button>');
     function label() { unmute.textContent = v.muted ? 'Activer le son' : 'Couper le son'; }
@@ -225,13 +231,9 @@
     on(cont, function () { sound('tap'); next(); });
     bar.appendChild(unmute); bar.appendChild(cont);
     box.appendChild(v); box.appendChild(cap); box.appendChild(bar);
-    var r = frame.getBoundingClientRect();
-    function px(n) { return Math.max(0, Math.round(n)) + 'px'; }
-    box.style.setProperty('--from', 'inset(' + px(r.top) + ' ' + px(innerWidth - r.right) + ' ' + px(innerHeight - r.bottom) + ' ' + px(r.left) + ' round 16px)');
     document.body.appendChild(box);
     document.body.classList.add('immersed');
-    stopFx();
-    v.onerror = closeImmersion;
+    v.onerror = function () { closeImmersion(); fallback(); };
     v.controls = false;
     v.muted = !state.sound;
     if (v.readyState) v.currentTime = 0;
@@ -280,6 +282,7 @@
     if (cur) cur.classList.add('out');
     later(function () { state.screen = id; save(); render(); }, 300);
   }
+  function jump(id) { state.screen = id; save(); render(); }
   function next() { go(ORDER[ORDER.indexOf(state.screen) + 1]); }
   function button(root, label, fn, cls) {
     var b = el('<button type="button" class="btn ' + (cls || '') + '">' + label + '</button>');
@@ -310,7 +313,7 @@
         if (busy || card.disabled) return;
         if (c.good) {
           $$('.card', grid).forEach(function (x) { x.disabled = true; });
-          card.classList.add('good'); sound('good'); burst(36);
+          card.classList.add('good'); if (!opts.quiet) { sound('good'); burst(36); }
           opts.onGood(c);
         } else {
           card.classList.add('bad'); card.disabled = true; sound('bad');
@@ -532,7 +535,7 @@
       var t = el('<button type="button" class="tile" data-i="' + idx + '">' + LETTERS[idx] + '</button>');
       on(t, function () {
         if (busy || state.nameDone || picked.length >= NAME.length) return;
-        picked.push(idx); sound('tap'); update(); check();
+        picked.push(idx); if (picked.length < NAME.length) sound('tap'); update(); check();
       });
       tiles.appendChild(t);
     });
@@ -550,10 +553,7 @@
       say('Presque ! Ce n’est pas encore le bon ordre. Retire des lettres et réessaie.', true);
       save();
     }
-    function win() {
-      state.nameDone = true; save(); sound('good'); say('C’est exactement ça.');
-      busy = true; later(function () { busy = false; go('reveal1'); }, 900);
-    }
+    function win() { state.nameDone = true; jump('reveal1'); }
     root.appendChild(slots);
     root.appendChild(tiles);
     root.appendChild(el('<p class="msg warn" role="status"></p>'));
@@ -582,25 +582,11 @@
     if (state.nameDone) { help.hidden = true; button(root, 'Revoir la surprise', function () { go('reveal1'); }); }
   }
 
-  function celebrate() {
-    sound('reveal');
-    document.body.appendChild(el('<div class="flash" aria-hidden="true"></div>'));
-    var f = document.querySelector('.flash');
-    setTimeout(function () { f.remove(); }, 1800);
-    later(function () { burst(130); burst(60, { fall: true, hearts: true }); }, 250);
-  }
-
   VIEWS.reveal1 = function (root) {
-    root.classList.add('center');
-    celebrate();
-    root.appendChild(el('<h1 class="shout">SURPRISE !</h1>'));
-    root.appendChild(el('<h2 class="dest">DEMAIN, ON VA AU CORONA GYM' + (CONFIG.villeDansPremiereRevelation ? ' À BORDEAUX' : '') + ' !</h2>'));
-    media(root, CONFIG.videoSport, CONFIG.photoSport, gymArt(), {
-      cls: 'sport', delay: 2400, next: 'Continuer',
+    reveal_(root, CONFIG.videoSport, CONFIG.photoSport, gymArt(), {
+      cls: 'sport', next: 'Continuer',
       title: 'DEMAIN, ON VA AU CORONA GYM' + (CONFIG.villeDansPremiereRevelation ? ' À BORDEAUX' : '') + ' !',
       text: 'On va pouvoir découvrir cet endroit ensemble et faire notre petite séance de sport.' });
-    root.appendChild(el('<p class="after">On va pouvoir découvrir cet endroit ensemble et faire notre petite séance de sport.</p>'));
-    show(button(root, 'Continuer', next), 2400);
   };
 
   VIEWS.bridge = function (root) {
@@ -649,10 +635,9 @@
     for (var i = 0; i < state.cityHints; i++) box.appendChild(el(clueHtml(i, CITY_HINTS[i])));
     root.appendChild(box);
     choices(root, CITY_CHOICES, {
-      tried: state.cityTried, solved: state.cityDone,
+      tried: state.cityTried, solved: state.cityDone, quiet: true,
       onGood: function () {
-        state.cityDone = true; save(); say('Évidemment.');
-        busy = true; later(function () { busy = false; go('reveal2'); }, 1500);
+        state.cityDone = true; jump('reveal2');
       },
       onBad: function (c) {
         say(c.no, true);
@@ -664,14 +649,9 @@
   };
 
   VIEWS.reveal2 = function (root) {
-    root.classList.add('center');
-    celebrate();
-    root.appendChild(el('<h1 class="dest">ET POUR TERMINER NOTRE JOURNÉE…</h1>'));
-    root.appendChild(el('<h2 class="shout" style="font-size:clamp(1.8rem,9vw,2.6rem);animation-delay:1.1s">DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️</h2>'));
-    media(root, CONFIG.videoFete, CONFIG.photoFete, marketArt(), {
-      cls: 'fete', delay: 3000, next: 'Voir notre journée',
+    reveal_(root, CONFIG.videoFete, CONFIG.photoFete, marketArt(), {
+      cls: 'fete', next: 'Voir notre journée',
       title: 'DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️', text: '' });
-    show(button(root, 'Voir notre journée', next), 2600);
   };
 
   VIEWS.final = function (root) {
