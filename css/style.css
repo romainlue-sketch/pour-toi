@@ -148,6 +148,7 @@ p{text-wrap:pretty}
 .immerse{position:fixed;inset:0;z-index:8;background:#000;color:var(--creme);animation:zoom .8s cubic-bezier(.7,0,.2,1) both}
 .immerse video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:dive 2s cubic-bezier(.2,.7,.2,1) both}
 .immerse video{object-position:20% 50%}
+.immerse.patin video{object-position:50% 50%}
 @keyframes zoom{from{clip-path:inset(32% 26% 32% 26% round 16px)}to{clip-path:inset(0 0 0 0 round 0)}}
 @keyframes dive{from{transform:scale(1.18)}to{transform:none}}
 .cap{position:absolute;left:0;right:0;top:0;padding:calc(2rem + env(safe-area-inset-top)) 1.4rem 4rem;text-align:center;background:linear-gradient(rgba(20,3,12,.85),transparent);text-shadow:0 2px 12px rgba(0,0,0,.7);animation:cap 6s .5s both;pointer-events:none}
@@ -178,6 +179,7 @@ p{text-wrap:pretty}
 .plan:nth-of-type(2){animation-delay:1.4s}
 .plan .art{position:relative;aspect-ratio:16/8}
 .plan .art svg,.plan .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.plan .art img[src*="photo-3"]{object-position:50% 24%}
 .plan h2{font-size:1.25rem;color:var(--bordeaux);padding:.8rem .8rem .2rem}
 .plan p{padding:0 .9rem .9rem;font-size:.98rem}
 @keyframes flip{from{opacity:0;transform:perspective(800px) rotateY(80deg)}}

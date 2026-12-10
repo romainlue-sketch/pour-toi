@@ -10,6 +10,8 @@
     // Vidéos affichées aux révélations, avec leur son.
     videoSport: 'assets/clip-1.mp4',
     videoFete: 'assets/clip-2.mp4',
+    photoPatin: 'assets/photo-3.jpg',
+    videoPatin: 'assets/clip-3.mp4',
     // true : la 1re révélation annonce déjà la ville (l'énigme de la ville devient inutile).
     villeDansPremiereRevelation: false,
     // Rappel des affaires à prendre sur l'écran final.
@@ -17,10 +19,10 @@
   };
 
   var KEY = 'dossier-secret-v4';
-  var ORDER = ['dispo', 'yes', 'quiz', 'send', 'intro', 'letter', 'bag', 'place', 'reveal1', 'bridge', 'market', 'city', 'reveal2', 'final'];
-  var STAGE = { dispo: 0, nope: 0, yes: 0, quiz: 0, send: 0, intro: 0, letter: 1, bag: 2, place: 3, reveal1: 3, bridge: 4, market: 4, city: 4, reveal2: 4, final: 5 };
+  var ORDER = ['dispo', 'yes', 'quiz', 'send', 'intro', 'letter', 'bag', 'place', 'reveal1', 'bridge', 'market', 'city', 'reveal2', 'extra', 'skate', 'reveal3', 'final'];
+  var STAGE = { dispo: 0, nope: 0, yes: 0, quiz: 0, send: 0, intro: 0, letter: 1, bag: 2, place: 3, reveal1: 3, bridge: 4, market: 4, city: 4, reveal2: 4, extra: 4, skate: 4, reveal3: 4, final: 5 };
   var STAGE_NAMES = ['Le dossier', 'La lettre', 'Le sac mystère', 'Le lieu mystère', 'La dernière surprise', 'Nous deux'];
-  var NIGHT = { dispo: 1, nope: 1, yes: 1, intro: 1, reveal1: 1, bridge: 1, reveal2: 1, final: 1 };
+  var NIGHT = { dispo: 1, nope: 1, yes: 1, intro: 1, reveal1: 1, bridge: 1, reveal2: 1, extra: 1, reveal3: 1, final: 1 };
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function fresh() {
@@ -31,7 +33,7 @@
       gymClues: 0, gymTried: [], gymFound: false, picked: [], nameHints: 0, nameDone: false,
       marketClues: 0, marketTried: [], marketDone: false,
       cityHints: 0, cityTried: [], cityDone: false,
-      accepted: false
+      accepted: false, extra: '', skateStep: 0
     };
   }
   function load() {
@@ -199,9 +201,10 @@
   document.addEventListener('click', function () {
     var gym = state.screen === 'place' || state.screen === 'bridge';
     var fete = state.screen === 'city' || state.screen === 'final';
-    var src = gym ? CONFIG.videoSport : fete ? CONFIG.videoFete : '';
+    var patin = state.screen === 'skate';
+    var src = gym ? CONFIG.videoSport : fete ? CONFIG.videoFete : patin ? CONFIG.videoPatin : '';
     if (!src || !state.sound) return;
-    var v = clip(src, gym ? CONFIG.photoSport : CONFIG.photoFete);
+    var v = clip(src, gym ? CONFIG.photoSport : patin ? CONFIG.photoPatin : CONFIG.photoFete);
     if (v.isConnected) return;
     v.muted = false;
     var p = v.play(); if (p && p.catch) p.catch(noop);
@@ -760,8 +763,51 @@
 
   VIEWS.reveal2 = function (root) {
     reveal_(root, CONFIG.videoFete, CONFIG.photoFete, marketArt(), {
-      cls: 'fete', next: 'Voir notre après-midi',
+      cls: 'fete', next: 'Continuer',
       title: 'DIRECTION LE MARCHÉ DE NOËL DE BORDEAUX ! ❤️', text: '' });
+  };
+
+  VIEWS.extra = function (root) {
+    root.classList.add('center', 'bridge');
+    root.appendChild(el('<h1>Est-ce qu’une dernière activité te ferait plaisir ?</h1>'));
+    root.appendChild(el('<p class="lead">Ce serait en soirée, à partir de 21 h.</p>'));
+    button(root, 'Oui', function () { state.extra = 'yes'; state.skateStep = 0; go('skate'); });
+    button(root, 'Non', function () { state.extra = 'no'; go('final'); }, 'ghost');
+  };
+
+  var SKATE = [
+    { q: 'Là-bas, on avance sans marcher, et il arrive qu’on finisse sur les fesses. Où est-ce que je t’emmène ?',
+      a: [{ id: 'bowling', label: 'Au bowling', no: 'Là-bas, ce sont les quilles qui tombent.' },
+          { id: 'patinoire', label: 'À la patinoire', good: true },
+          { id: 'piscine', label: 'À la piscine', no: 'Tu avancerais sans marcher, mais tes fesses seraient à l’abri.' },
+          { id: 'karting', label: 'Au karting', no: 'Garde le volant pour une autre fois.' }] },
+    { q: 'Et pour protéger tes petites mains là-bas, qu’est-ce que tu emportes ?',
+      a: [{ id: 'eventail', label: 'Un éventail', no: 'Tu vas rafraîchir une patinoire ? Quel courage.' },
+          { id: 'gants', label: 'Des gants', good: true },
+          { id: 'soleil', label: 'Des lunettes de soleil', no: 'Très stylé. Tes doigts restent sceptiques.' },
+          { id: 'tongs', label: 'Des tongs', no: 'Tes orteils demandent à être consultés.' }] }
+  ];
+
+  VIEWS.skate = function (root) {
+    var i = Math.min(state.skateStep, SKATE.length - 1), item = SKATE[i];
+    root.appendChild(el('<h1>Une activité en plus</h1>'));
+    root.appendChild(el('<p class="steps">Question ' + (i + 1) + ' sur ' + SKATE.length + '</p>'));
+    root.appendChild(el('<p class="question">« ' + item.q + ' »</p>'));
+    choices(root, item.a, {
+      tried: [], quiet: i === SKATE.length - 1,
+      onGood: function () {
+        if (i === SKATE.length - 1) return jump('reveal3');
+        state.skateStep = i + 1; save(); busy = true; later(render, 1200);
+      },
+      onBad: function (c) { say(c.no, true); }
+    });
+    root.appendChild(el('<p class="msg warn" role="status"></p>'));
+  };
+
+  VIEWS.reveal3 = function (root) {
+    reveal_(root, CONFIG.videoPatin, CONFIG.photoPatin, marketArt().replace(/id="/g, 'id="p'), {
+      cls: 'patin', next: 'Voir notre programme',
+      title: 'ET ON TERMINE À LA PATINOIRE DE BORDEAUX ! ❤️', text: '' });
   };
 
   VIEWS.final = function (root) {
@@ -782,9 +828,11 @@
     inner.appendChild(el('<h1>NOTRE PETIT APRÈS-MIDI</h1>'));
     inner.appendChild(el('<article class="plan"><div class="art">' + picture(gymArt().replace(/id="gl"/, 'id="gl2"').replace(/url\(#gl\)/g, 'url(#gl2)'), CONFIG.photoSport) + '</div><h2>CORONA GYM</h2><p>Une séance de sport ensemble pour commencer l’après-midi.</p></article>'));
     inner.appendChild(el('<article class="plan"><div class="art">' + picture(marketArt(), CONFIG.photoFete) + '</div><h2>MARCHÉ DE NOËL DE BORDEAUX</h2><p>Une promenade, des lumières, des gourmandises et un joli moment à deux.</p></article>'));
+    var skate = state.extra === 'yes';
+    if (skate) inner.appendChild(el('<article class="plan" style="animation-delay:1.9s"><div class="art">' + picture(marketArt(), CONFIG.photoPatin) + '</div><h2>PATINOIRE DE BORDEAUX</h2><p>En soirée, à partir de 21 h, une séance de glisse à deux.</p></article>'));
     root.appendChild(inv);
     root.appendChild(el('<div class="word-final"><p>Voilà le programme que je t’ai préparé.</p><p>Alors, prépare tes affaires, mets ta plus belle tenue et garde-moi un peu de ton énergie.</p><p>Demain, je m’occupe de tout.</p><p>Le plus important pour moi, ce n’est pas vraiment l’endroit où on va aller.</p><p>C’est de pouvoir profiter de cet après-midi avec toi.</p><p>Je t’aime. ❤️</p></div>'));
-    if (CONFIG.rappelSac) root.appendChild(el('<p class="bag">Dans ton sac : tenue de sport, baskets, gourde, serviette, de quoi te doucher et une tenue chaude pour la soirée.</p>'));
+    if (CONFIG.rappelSac) root.appendChild(el('<p class="bag">Dans ton sac : tenue de sport, baskets, gourde, serviette, de quoi te doucher et une tenue chaude pour la soirée' + (skate ? ', des gants et des chaussettes hautes' : '') + '.</p>'));
     button(root, 'J’ACCEPTE CET APRÈS-MIDI AVEC TOI ❤️', function () { state.accepted = true; save(); render(); });
     later(function () { burst(90, { fall: true, hearts: true }); }, 900);
   };
@@ -794,6 +842,7 @@
   on(document.getElementById('btn-back'), function () {
     if (state.screen === 'nope') { sound('tap'); return go('dispo'); }
     if (state.screen === 'quiz' && state.qStep > 0) { sound('tap'); state.qStep--; save(); return render(); }
+    if (state.screen === 'final' && state.extra === 'no') { sound('tap'); return go('extra'); }
     var i = ORDER.indexOf(state.screen);
     if (i > 0) { sound('tap'); go(ORDER[i - 1]); }
   });
